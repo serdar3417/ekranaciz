@@ -1,98 +1,611 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
-  <meta name="mobile-web-app-capable" content="yes"/>
-  <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-  <title>✋ Air Draw</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Rajdhani:wght@300;500&display=swap" rel="stylesheet"/>
-  <!-- Sadece Hands — camera_utils kullanmıyoruz (mobilde çalışmıyor) -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --gold: #f5c842; --gold2: #c9a020;
-      --bg: #0a0a0f; --ui: rgba(10,10,20,0.88); --txt: #e8e0c8;
-    }
-    html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--txt); font-family:'Rajdhani',sans-serif; touch-action:none; }
-    #app { position:relative; width:100vw; height:100vh; }
-    video#webcam { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); opacity:0.42; z-index:1; }
-    canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-    #draw-canvas { z-index:3; }
-    #hand-canvas { z-index:4; }
-    #ui { position:absolute; inset:0; z-index:5; pointer-events:none; }
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>✋ Air Draw Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Rajdhani:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gold:#f5c842;--gold2:#c9a020;--red:#ff6b6b;--teal:#4ecdc4;--blue:#74b9ff;--purple:#b388ff;--green:#55efc4;
+  --bg:#06060d;--ui:rgba(6,6,18,0.92);--ui2:rgba(12,12,30,0.97);--txt:#e8e0c8;
+  --border:rgba(245,200,66,0.18);--border2:rgba(245,200,66,0.45);
+  --panel-w:220px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:'Rajdhani',sans-serif;touch-action:none;-webkit-tap-highlight-color:transparent;}
 
-    #header { position:absolute; top:12px; left:50%; transform:translateX(-50%); text-align:center; white-space:nowrap; }
-    #header h1 { font-family:'Cinzel Decorative',serif; font-size:clamp(.9rem,4vw,1.7rem); color:var(--gold); text-shadow:0 0 10px var(--gold),0 0 28px var(--gold),0 0 55px var(--gold2); letter-spacing:3px; }
-    #header p { font-size:.72rem; color:rgba(245,200,66,.55); letter-spacing:2px; text-transform:uppercase; margin-top:2px; }
+/* ══════════════════════════════════════
+   WELCOME / GUIDE SCREEN
+══════════════════════════════════════ */
+#welcome{
+  position:fixed;inset:0;background:var(--bg);z-index:100;
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+/* Stars bg */
+#welcome::before{
+  content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse at 20% 20%,rgba(245,200,66,.06) 0%,transparent 60%),
+             radial-gradient(ellipse at 80% 80%,rgba(116,185,255,.05) 0%,transparent 60%);
+  pointer-events:none;
+}
 
-    #status { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:var(--ui); border:1px solid rgba(245,200,66,.25); border-radius:999px; padding:5px 18px; font-size:.82rem; color:rgba(245,200,66,.75); letter-spacing:1px; backdrop-filter:blur(8px); transition:all .3s; white-space:nowrap; }
-    #status.drawing { border-color:var(--gold); color:var(--gold); box-shadow:0 0 14px rgba(245,200,66,.4); }
+/* Hero */
+.w-hero{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:40px 24px 20px;text-align:center;gap:12px;
+}
+.logo-ring{
+  width:88px;height:88px;border-radius:50%;
+  background:conic-gradient(from 0deg,#f5c842,#ff6b6b,#4ecdc4,#b388ff,#f5c842);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 40px rgba(245,200,66,.35);
+  animation:spin-ring 8s linear infinite;
+  flex-shrink:0;
+}
+@keyframes spin-ring{to{transform:rotate(360deg)}}
+.logo-inner{
+  width:72px;height:72px;border-radius:50%;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;font-size:2rem;
+}
+.w-hero h1{
+  font-family:'Cinzel Decorative',serif;
+  font-size:clamp(1.4rem,5vw,2.2rem);
+  color:var(--gold);
+  text-shadow:0 0 20px var(--gold),0 0 50px var(--gold2);
+  letter-spacing:4px;
+}
+.w-hero .tagline{font-size:.85rem;color:rgba(245,200,66,.5);letter-spacing:2px;text-transform:uppercase;}
+.w-hero .desc{font-size:.95rem;color:rgba(232,224,200,.65);max-width:400px;line-height:1.7;margin-top:4px;}
 
-    #toolbar { position:absolute; bottom:52px; left:50%; transform:translateX(-50%); display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; pointer-events:all; padding:0 10px; }
-    .swatch { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition:transform .2s,box-shadow .2s; flex-shrink:0; }
-    .swatch.active,.swatch:hover { transform:scale(1.3); border-color:#fff; }
-    .btn { background:var(--ui); border:1px solid rgba(245,200,66,.3); color:var(--gold); font-family:'Rajdhani',sans-serif; font-size:.8rem; font-weight:500; letter-spacing:1px; padding:6px 14px; border-radius:6px; cursor:pointer; backdrop-filter:blur(8px); transition:all .2s; text-transform:uppercase; pointer-events:all; }
-    .btn:active { background:rgba(245,200,66,.15); }
+/* Tabs */
+.tab-bar{
+  display:flex;gap:0;border-bottom:1px solid var(--border);
+  padding:0 20px;flex-shrink:0;background:rgba(6,6,18,.7);
+  position:sticky;top:0;z-index:10;backdrop-filter:blur(12px);
+}
+.tab{
+  padding:10px 18px;font-size:.82rem;font-weight:500;letter-spacing:1px;text-transform:uppercase;
+  cursor:pointer;color:rgba(245,200,66,.4);border-bottom:2px solid transparent;
+  transition:all .2s;white-space:nowrap;
+}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+.tab-content{display:none;padding:20px 20px 100px;flex:1;}
+.tab-content.active{display:block;}
 
-    #size-wrap { position:absolute; right:14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:all; }
-    #size-wrap label { font-size:.65rem; color:rgba(245,200,66,.55); letter-spacing:1px; }
-    input[type=range] { writing-mode:vertical-lr; direction:rtl; height:110px; accent-color:var(--gold); cursor:pointer; }
-    #size-val { font-size:.72rem; color:rgba(245,200,66,.7); }
+/* Feature cards */
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:4px;}
+.feat-card{
+  background:rgba(245,200,66,.04);border:1px solid var(--border);border-radius:14px;
+  padding:16px 14px;display:flex;flex-direction:column;gap:8px;
+  transition:all .25s;
+}
+.feat-card:hover{background:rgba(245,200,66,.09);border-color:rgba(245,200,66,.4);transform:translateY(-2px);}
+.feat-icon{font-size:1.8rem;line-height:1;}
+.feat-title{font-size:.85rem;font-weight:700;color:var(--gold);letter-spacing:.5px;}
+.feat-desc{font-size:.75rem;color:rgba(232,224,200,.55);line-height:1.5;}
 
-    #instructions { position:absolute; top:70px; left:14px; background:var(--ui); border:1px solid rgba(245,200,66,.15); border-radius:10px; padding:10px 14px; font-size:.74rem; color:rgba(245,200,66,.6); line-height:1.9; backdrop-filter:blur(8px); max-width:170px; pointer-events:none; }
-    #instructions strong { color:var(--gold); display:block; margin-bottom:2px; font-size:.82rem; }
+/* Usage steps */
+.usage-section{margin-bottom:28px;}
+.usage-section h3{font-size:.78rem;color:rgba(245,200,66,.5);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.step-list{display:flex;flex-direction:column;gap:10px;}
+.step{display:flex;gap:12px;align-items:flex-start;}
+.step-num{
+  width:28px;height:28px;border-radius:50%;background:rgba(245,200,66,.12);border:1px solid rgba(245,200,66,.3);
+  display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:var(--gold);flex-shrink:0;
+}
+.step-body{}
+.step-body strong{display:block;font-size:.85rem;color:var(--txt);margin-bottom:2px;}
+.step-body p{font-size:.76rem;color:rgba(232,224,200,.5);line-height:1.5;}
 
-    #cam-toggle { position:absolute; top:14px; right:14px; pointer-events:all; }
+/* Gesture table */
+.gest-table{width:100%;border-collapse:collapse;margin-top:4px;}
+.gest-table th{font-size:.7rem;color:rgba(245,200,66,.4);text-transform:uppercase;letter-spacing:1px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);}
+.gest-table td{padding:9px 8px;border-bottom:1px solid rgba(245,200,66,.06);font-size:.82rem;vertical-align:middle;}
+.gest-table td:first-child{font-size:1.4rem;width:44px;}
+.gest-table td:nth-child(2){color:var(--gold);font-weight:600;width:110px;}
+.gest-table td:last-child{color:rgba(232,224,200,.55);}
 
-    /* BAŞLANGIÇ EKRANI */
-    #perm { position:absolute; inset:0; background:radial-gradient(ellipse at center,#1a1408 0%,var(--bg) 80%); z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; padding:30px; }
-    .moon { width:72px; height:72px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#f5c842,#c9a020 60%,transparent 100%); box-shadow:0 0 36px rgba(245,200,66,.6),0 0 72px rgba(245,200,66,.2); animation:mfloat 3s ease-in-out infinite; }
-    @keyframes mfloat { 0%,100%{transform:translateY(0) rotate(-15deg)} 50%{transform:translateY(-10px) rotate(-10deg)} }
-    #perm h2 { font-family:'Cinzel Decorative',serif; color:var(--gold); font-size:clamp(1.1rem,4vw,1.9rem); text-shadow:0 0 18px var(--gold); }
-    #perm p { color:rgba(232,224,200,.7); max-width:360px; line-height:1.6; font-size:.95rem; }
-    #perm small { color:rgba(245,200,66,.45); font-size:.75rem; max-width:320px; }
-    #start-btn { background:linear-gradient(135deg,#c9a020,#f5c842); color:#0a0a0f; border:none; padding:13px 38px; border-radius:8px; font-family:'Cinzel Decorative',serif; font-size:.95rem; cursor:pointer; box-shadow:0 0 28px rgba(245,200,66,.5); transition:all .2s; }
-    #start-btn:active { transform:scale(.97); }
-    #err-msg { color:#ff6b6b; font-size:.85rem; display:none; max-width:300px; }
-  </style>
+/* Brush showcase */
+.brush-showcase{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+.brush-row{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:rgba(245,200,66,.04);border:1px solid var(--border);}
+.brush-em{font-size:1.5rem;width:32px;text-align:center;}
+.brush-info strong{display:block;font-size:.85rem;color:var(--gold);}
+.brush-info p{font-size:.74rem;color:rgba(232,224,200,.5);}
+
+/* Tips */
+.tip-list{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
+.tip{display:flex;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(245,200,66,.04);border:1px solid var(--border);font-size:.8rem;color:rgba(232,224,200,.65);line-height:1.5;}
+.tip span:first-child{font-size:1.1rem;flex-shrink:0;}
+
+/* Section title */
+.sec-title{font-family:'Cinzel Decorative',serif;font-size:.95rem;color:var(--gold);letter-spacing:2px;margin-bottom:16px;text-shadow:0 0 14px rgba(245,200,66,.3);}
+
+/* Start button */
+.w-footer{
+  position:sticky;bottom:0;padding:16px 20px;
+  background:linear-gradient(to top,var(--bg) 60%,transparent);
+  display:flex;justify-content:center;flex-direction:column;align-items:center;gap:8px;
+  pointer-events:all;
+}
+#start-btn{
+  background:linear-gradient(135deg,#c9a020,#f5c842);color:#06060d;border:none;
+  padding:13px 48px;border-radius:10px;font-family:'Cinzel Decorative',serif;
+  font-size:1rem;cursor:pointer;box-shadow:0 0 28px rgba(245,200,66,.5);
+  transition:all .2s;letter-spacing:1px;
+}
+#start-btn:hover{box-shadow:0 0 44px rgba(245,200,66,.7);transform:scale(1.02);}
+#start-btn:active{transform:scale(.97);}
+#err-msg{color:var(--red);font-size:.8rem;display:none;text-align:center;}
+.https-note{font-size:.7rem;color:rgba(245,200,66,.35);letter-spacing:1px;}
+
+/* ══════════════════════════════════════
+   APP
+══════════════════════════════════════ */
+#app{position:relative;width:100vw;height:100vh;display:none;}
+video#webcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0.38;z-index:1;}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+#draw-canvas{z-index:3;}
+#hand-canvas{z-index:4;}
+#ui-layer{position:absolute;inset:0;z-index:5;pointer-events:none;}
+
+/* HEADER */
+#header{position:absolute;top:10px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none;}
+#header h1{font-family:'Cinzel Decorative',serif;font-size:clamp(.75rem,3vw,1.35rem);color:var(--gold);text-shadow:0 0 10px var(--gold),0 0 26px var(--gold2);letter-spacing:3px;}
+#header p{font-size:.62rem;color:rgba(245,200,66,.45);letter-spacing:2px;text-transform:uppercase;margin-top:1px;}
+
+/* STATUS */
+#status{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);background:var(--ui);border:1px solid var(--border);border-radius:999px;padding:4px 15px;font-size:.75rem;color:rgba(245,200,66,.75);letter-spacing:1px;backdrop-filter:blur(10px);transition:all .3s;white-space:nowrap;pointer-events:none;}
+#status.drawing{border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px rgba(245,200,66,.35);}
+#status.erase{border-color:var(--red);color:var(--red);}
+
+/* GESTURE HINT */
+#gesture-hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:2.2rem;opacity:0;transition:opacity .3s;pointer-events:none;filter:drop-shadow(0 0 10px var(--gold));}
+
+/* LEFT PANEL */
+#left-panel{position:absolute;left:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px;pointer-events:all;}
+.tool-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--ui);color:var(--gold);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;backdrop-filter:blur(8px);}
+.tool-btn.active,.tool-btn:active{background:rgba(245,200,66,.18);border-color:var(--gold);box-shadow:0 0 10px rgba(245,200,66,.3);}
+
+/* RIGHT PANEL */
+#right-panel{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:all;}
+#right-panel label{font-size:.58rem;color:rgba(245,200,66,.45);letter-spacing:1px;text-transform:uppercase;}
+input[type=range]{writing-mode:vertical-lr;direction:rtl;height:95px;accent-color:var(--gold);cursor:pointer;}
+.rval{font-size:.68rem;color:rgba(245,200,66,.65);}
+
+/* TOP RIGHT */
+#top-right{position:absolute;top:10px;right:10px;display:flex;gap:5px;pointer-events:all;}
+.icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--ui);color:var(--gold);font-size:.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;backdrop-filter:blur(8px);}
+.icon-btn:active{background:rgba(245,200,66,.18);border-color:var(--gold);}
+.icon-btn.recording{border-color:var(--red);color:var(--red);box-shadow:0 0 10px rgba(255,107,107,.4);animation:pred .8s ease-in-out infinite;}
+@keyframes pred{0%,100%{box-shadow:0 0 10px rgba(255,107,107,.4)}50%{box-shadow:0 0 22px rgba(255,107,107,.8)}}
+
+/* BOTTOM TOOLBAR */
+#toolbar{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center;pointer-events:all;padding:0 6px;max-width:95vw;}
+.swatch{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform .2s;flex-shrink:0;}
+.swatch.active,.swatch:hover{transform:scale(1.35);border-color:#fff;}
+.btn{background:var(--ui);border:1px solid var(--border);color:var(--gold);font-family:'Rajdhani',sans-serif;font-size:.72rem;font-weight:500;letter-spacing:1px;padding:5px 10px;border-radius:6px;cursor:pointer;backdrop-filter:blur(8px);transition:all .2s;text-transform:uppercase;white-space:nowrap;}
+.btn:active{background:rgba(245,200,66,.15);}
+.btn.danger{border-color:rgba(255,107,107,.35);color:var(--red);}
+.btn.danger:active{background:rgba(255,107,107,.12);}
+
+/* BRUSH PANEL */
+#brush-panel{position:absolute;left:56px;top:50%;transform:translateY(-50%);background:var(--ui2);border:1px solid var(--border);border-radius:12px;padding:12px;display:none;flex-direction:column;gap:7px;pointer-events:all;backdrop-filter:blur(14px);min-width:148px;z-index:10;}
+#brush-panel.open{display:flex;}
+#brush-panel h4{font-size:.68rem;color:rgba(245,200,66,.55);letter-spacing:1px;text-transform:uppercase;}
+.brush-opt{display:flex;align-items:center;gap:8px;cursor:pointer;padding:5px 7px;border-radius:7px;transition:background .2s;}
+.brush-opt:hover,.brush-opt.active{background:rgba(245,200,66,.11);}
+.brush-label{font-size:.8rem;color:var(--txt);}
+
+/* STICKER PANEL */
+#sticker-panel{position:absolute;left:56px;top:50%;transform:translateY(-50%);background:var(--ui2);border:1px solid var(--border);border-radius:12px;padding:12px;display:none;flex-direction:column;gap:8px;pointer-events:all;backdrop-filter:blur(14px);z-index:10;}
+#sticker-panel.open{display:flex;}
+#sticker-panel h4{font-size:.68rem;color:rgba(245,200,66,.55);letter-spacing:1px;text-transform:uppercase;text-align:center;}
+.sticker-tabs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-bottom:2px;}
+.sticker-tab{padding:3px 8px;border-radius:999px;font-size:.68rem;cursor:pointer;border:1px solid var(--border);color:rgba(245,200,66,.5);transition:all .2s;}
+.sticker-tab.active{background:rgba(245,200,66,.12);border-color:var(--gold);color:var(--gold);}
+.sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+.sticker-item{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:rgba(245,200,66,.04);cursor:pointer;font-size:1.3rem;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.sticker-item:hover{background:rgba(245,200,66,.14);transform:scale(1.1);}
+
+/* TOAST */
+#toast{position:absolute;top:68px;left:50%;transform:translateX(-50%);background:var(--ui2);border:1px solid var(--border2);border-radius:8px;padding:6px 16px;font-size:.78rem;color:var(--gold);opacity:0;transition:opacity .3s;pointer-events:none;backdrop-filter:blur(8px);white-space:nowrap;}
+
+/* GALLERY */
+#gallery{position:absolute;inset:0;background:rgba(6,6,13,.97);z-index:30;display:none;flex-direction:column;align-items:center;padding:20px;overflow-y:auto;}
+#gallery.open{display:flex;}
+#gallery h2{font-family:'Cinzel Decorative',serif;color:var(--gold);font-size:1.1rem;text-shadow:0 0 14px var(--gold);margin-bottom:14px;}
+#gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;width:100%;max-width:560px;}
+.gitem{border-radius:10px;overflow:hidden;border:1px solid var(--border);cursor:pointer;transition:transform .2s;}
+.gitem:hover{transform:scale(1.04);border-color:var(--gold);}
+.gitem img{width:100%;display:block;}
+.gitem p{font-size:.62rem;color:rgba(245,200,66,.45);text-align:center;padding:3px;background:rgba(0,0,0,.5);}
+#gallery-empty{color:rgba(245,200,66,.35);font-size:.88rem;margin-top:40px;}
+#gallery::-webkit-scrollbar{width:3px;}
+#gallery::-webkit-scrollbar-thumb{background:rgba(245,200,66,.25);border-radius:3px;}
+
+/* PARTICLE */
+.particle{position:absolute;pointer-events:none;border-radius:50%;z-index:6;animation:pfly .7s ease-out forwards;}
+@keyframes pfly{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0;}}
+
+/* SCROLLBAR welcome */
+#welcome::-webkit-scrollbar{width:3px;}
+#welcome::-webkit-scrollbar-thumb{background:rgba(245,200,66,.2);border-radius:3px;}
+</style>
 </head>
 <body>
 
-<div id="perm">
-  <div class="moon"></div>
-  <h2>✋ Air Draw</h2>
-  <p>İşaret parmağınızı kaldırın ve havada çizin. İki parmak kaldırınca çizim durur.</p>
-  <small>⚠️ Kamera için sayfa <b>HTTPS</b> veya <b>localhost</b> üzerinden açılmalıdır.</small>
-  <button id="start-btn">📷 Kamerayı Başlat</button>
-  <p id="err-msg"></p>
+<!-- ═══════════ WELCOME / GUIDE SCREEN ═══════════ -->
+<div id="welcome">
+  <div class="w-hero">
+    <div class="logo-ring"><div class="logo-inner">✋</div></div>
+    <h1>Air Draw Pro</h1>
+    <p class="tagline">Elinizle Çizin · Kamera ile Sanat</p>
+    <p class="desc">Kameranızı açın, işaret parmağınızı kaldırın ve havada çizmeye başlayın. El hareketleriyle kontrol edin, farklı fırçalar ve sticker'lar kullanın.</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-bar">
+    <div class="tab active" data-tab="features">🚀 Özellikler</div>
+    <div class="tab" data-tab="usage">📖 Kullanım</div>
+    <div class="tab" data-tab="gestures">✋ Jestler</div>
+    <div class="tab" data-tab="brushes">🖌️ Fırçalar</div>
+    <div class="tab" data-tab="tips">💡 İpuçları</div>
+  </div>
+
+  <!-- TAB: FEATURES -->
+  <div class="tab-content active" id="tab-features">
+    <p class="sec-title">Tüm Özellikler</p>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <div class="feat-icon">✋</div>
+        <div class="feat-title">El Takibi</div>
+        <div class="feat-desc">MediaPipe ile gerçek zamanlı el iskelet tespiti. 21 nokta ile hassas parmak takibi.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">✨</div>
+        <div class="feat-title">Neon Çizim</div>
+        <div class="feat-desc">Parlak ışıltılı neon efekti ile havada çizin. Glow ve parlak çekirdek katmanı.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🖌️</div>
+        <div class="feat-title">5 Fırça Tipi</div>
+        <div class="feat-desc">Neon, Kalem, Sprey, Yıldız ve Gökkuşağı fırçaları ile farklı efektler.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🎨</div>
+        <div class="feat-title">8 Renk</div>
+        <div class="feat-desc">Altın, kırmızı, turkuaz, mavi, beyaz, mor, turuncu, yeşil renk paleti.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">😊</div>
+        <div class="feat-title">Sticker</div>
+        <div class="feat-desc">Yüzler, semboller, hayvanlar ve daha fazlası. Kategorilere göre sıralanmış.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">↩️</div>
+        <div class="feat-title">20 Adım Geri Al</div>
+        <div class="feat-desc">Buton ile veya yumruk jesti tutarak 20 adıma kadar geri alın.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">⬜</div>
+        <div class="feat-title">Silgi Modu</div>
+        <div class="feat-desc">İşaret parmağıyla seçilen alanı silin. Boyuta göre silgi büyüklüğü.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🌊</div>
+        <div class="feat-title">Opaklık</div>
+        <div class="feat-desc">%10 ile %100 arası opaklık kontrolü. Şeffaf katmanlar oluşturun.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">💾</div>
+        <div class="feat-title">PNG Kaydet</div>
+        <div class="feat-desc">Çiziminizi yüksek kaliteli PNG olarak indirin. Siyah arka plan ile.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📹</div>
+        <div class="feat-title">Video Kayıt</div>
+        <div class="feat-desc">Çizim sürecinizi WebM video olarak kaydedin ve indirin.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🖼️</div>
+        <div class="feat-title">Galeri</div>
+        <div class="feat-desc">Kaydedilen çizimler galeride saklanır. Tekrar indirme imkânı.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🔄</div>
+        <div class="feat-title">Ön/Arka Kamera</div>
+        <div class="feat-desc">Mobilde ön ve arka kamera arasında anlık geçiş yapın.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">💥</div>
+        <div class="feat-title">Kıvılcım</div>
+        <div class="feat-desc">Çizim sırasında otomatik parçacık/kıvılcım animasyonları.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📱</div>
+        <div class="feat-title">Mobil Uyumlu</div>
+        <div class="feat-desc">iOS ve Android tarayıcılarda sorunsuz çalışır. getUserMedia tabanlı.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: USAGE -->
+  <div class="tab-content" id="tab-usage">
+    <p class="sec-title">Nasıl Kullanılır?</p>
+
+    <div class="usage-section">
+      <h3>🚀 Başlarken</h3>
+      <div class="step-list">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>Kamerayı Başlat</strong>
+            <p>Aşağıdaki butona tıklayın. Tarayıcı kamera izni isteyecek — izin verin. Uygulama HTTPS veya localhost üzerinden çalışmalıdır.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>Elinizi Kameraya Gösterin</strong>
+            <p>Elinizi kameraya doğru tutun. Üst kısımda "El bekleniyor…" yazısı "Çiziliyor…" olarak değişecek.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>İşaret Parmağınızı Kaldırın</strong>
+            <p>Sadece işaret parmağınızı yukarı kaldırın, diğer parmaklarınızı kapatın. Parmak ucunuz çizim noktası olur.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>Havada Çizin</strong>
+            <p>Parmağınızı havada hareket ettirerek çizin. Düzgün ve yavaş hareketler daha iyi sonuç verir.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="usage-section">
+      <h3>🎨 Renk ve Fırça Seçimi</h3>
+      <div class="step-list">
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>Renk Değiştirme</strong>
+            <p>Alt araç çubuğundaki renkli dairelere dokunun. Seçilen renk büyür ve beyaz kenarlık görünür.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>Fırça Tipi Seçimi</strong>
+            <p>Sol paneldeki 🖌️ simgesine dokunun. Açılan panelden 5 fırça tipinden birini seçin.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>Boyut ve Opaklık</strong>
+            <p>Sağ kenar panelindeki dikey kaydırıcılar ile fırça boyutunu ve opaklığını ayarlayın.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="usage-section">
+      <h3>😊 Sticker Ekleme</h3>
+      <div class="step-list">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>Sticker Modunu Açın</strong>
+            <p>Sol paneldeki 😊 simgesine dokunun. Sticker paneli açılır.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>Kategori Seçin</strong>
+            <p>Yüzler, Semboller, Hayvanlar, Objeler kategorilerinden birini seçin.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>Sticker'ı Yerleştirin</strong>
+            <p>İstediğiniz sticker'a dokunun. Ardından ✌️ iki parmak jesti ile ekrana yerleştirin.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="usage-section">
+      <h3>💾 Kaydetme ve Paylaşma</h3>
+      <div class="step-list">
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>PNG Kaydet</strong>
+            <p>Alt çubukta "💾 Kaydet" butonuna basın. Çiziminiz PNG olarak indirilir ve galeriye eklenir.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>Video Kaydı</strong>
+            <p>Sağ üstteki ⏺️ simgesine basın. Çizim sürecini kaydedin, tekrar basınca .webm olarak indirilir.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">•</div>
+          <div class="step-body">
+            <strong>Galeri</strong>
+            <p>🖼️ simgesine basarak kaydedilen çizimlerinizi görün ve yeniden indirin.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: GESTURES -->
+  <div class="tab-content" id="tab-gestures">
+    <p class="sec-title">El Jestleri</p>
+    <table class="gest-table">
+      <thead>
+        <tr><th>Jest</th><th>Ad</th><th>Ne Yapar?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>☝️</td><td>1 Parmak</td><td>Çiz / Sil (aktif araca göre)</td></tr>
+        <tr><td>✌️</td><td>2 Parmak</td><td>Çizimi durdur / Sticker yerleştir</td></tr>
+        <tr><td>✊</td><td>Yumruk (tut)</td><td>Geri al (~0.4 sn tutun)</td></tr>
+        <tr><td>🖐️</td><td>Açık El (tut)</td><td>Tümünü temizle (~0.7 sn tutun)</td></tr>
+      </tbody>
+    </table>
+    <br>
+    <div class="tip-list">
+      <div class="tip"><span>💡</span><span>Jestlerin algılanması için elinizi kameraya dik tutun, yan çevirmeyin.</span></div>
+      <div class="tip"><span>💡</span><span>Yumruk ve açık el jestlerini biraz tutun — ani yaparsanız yanlış algılanabilir.</span></div>
+      <div class="tip"><span>💡</span><span>Ekranda yeşil el iskeleti göründüğünde el algılanmış demektir.</span></div>
+      <div class="tip"><span>💡</span><span>İyi ışıklandırma jest doğruluğunu önemli ölçüde artırır.</span></div>
+    </div>
+  </div>
+
+  <!-- TAB: BRUSHES -->
+  <div class="tab-content" id="tab-brushes">
+    <p class="sec-title">Fırça Tipleri</p>
+    <div class="brush-showcase">
+      <div class="brush-row">
+        <div class="brush-em">✨</div>
+        <div class="brush-info">
+          <strong>Neon</strong>
+          <p>Parlak ışıltılı neon efekti. Dış glow ve parlak beyaz merkez çizgisi. En iyi görsel etki.</p>
+        </div>
+      </div>
+      <div class="brush-row">
+        <div class="brush-em">✏️</div>
+        <div class="brush-info">
+          <strong>Kalem</strong>
+          <p>Mat, ince çizgi. Glow efekti yok. Sade ve gerçekçi kalem hissi.</p>
+        </div>
+      </div>
+      <div class="brush-row">
+        <div class="brush-em">💨</div>
+        <div class="brush-info">
+          <strong>Sprey</strong>
+          <p>Rastgele dağılan sprey boya efekti. Geniş alan kaplar, hafif şeffaf noktalar bırakır.</p>
+        </div>
+      </div>
+      <div class="brush-row">
+        <div class="brush-em">⭐</div>
+        <div class="brush-info">
+          <strong>Yıldız</strong>
+          <p>Hareket ettikçe yıldız emojileri bırakır. Büyük boyutlarda daha çarpıcı görünür.</p>
+        </div>
+      </div>
+      <div class="brush-row">
+        <div class="brush-em">🌈</div>
+        <div class="brush-info">
+          <strong>Gökkuşağı</strong>
+          <p>Çizim boyunca renk tonu sürekli değişir. Seçilen rengi görmezden gelir, otomatik renk geçişi yapar.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: TIPS -->
+  <div class="tab-content" id="tab-tips">
+    <p class="sec-title">İpuçları & Püf Noktaları</p>
+    <div class="tip-list">
+      <div class="tip"><span>🌟</span><span><strong>En iyi sonuç için</strong> arka planınızı karanlık tutun. Neon renkler koyu zemin üzerinde çok daha güzel görünür.</span></div>
+      <div class="tip"><span>⚡</span><span><strong>Yavaş hareket edin.</strong> Parmağınızı hızlı hareket ettirirseniz çizgi kesik çıkabilir. Yumuşak ve yavaş hareketler daha düzgün çizgi üretir.</span></div>
+      <div class="tip"><span>📏</span><span><strong>Kamera mesafesi:</strong> Elinizi kameradan 30–60 cm uzakta tutun. Çok yakın veya çok uzak olursa algılama azalır.</span></div>
+      <div class="tip"><span>💡</span><span><strong>Işık önemli!</strong> Karanlıkta el algılaması bozulur. Yüzünüze gelen ışık el tespitini iyileştirir.</span></div>
+      <div class="tip"><span>🎨</span><span><strong>Katman efekti:</strong> Opaklığı %30–50'ye düşürüp üst üste çizerek derin renkler oluşturabilirsiniz.</span></div>
+      <div class="tip"><span>🌈</span><span><strong>Gökkuşağı fırçası</strong> ile büyük boyut seçin ve geniş yay hareketleri yapın — muhteşem görünür.</span></div>
+      <div class="tip"><span>⭐</span><span><strong>Yıldız fırçası</strong> için boyutu 20+ yapın ve yavaşça hareket edin. Büyük yıldızlar bırakır.</span></div>
+      <div class="tip"><span>🎬</span><span><strong>Video kaydı</strong> açıkken çizim yapın. Kaydı durdurunca süreci gösteren bir video indirilir.</span></div>
+      <div class="tip"><span>📱</span><span><strong>Mobilde:</strong> Arka kamerayı (🔄) kullanırsanız kendinizi göremezsiniz ama el takibi çalışır. Ön kamera tavsiye edilir.</span></div>
+      <div class="tip"><span>🔒</span><span><strong>HTTPS zorunlu!</strong> Kameranın çalışması için sayfa mutlaka https:// veya localhost adresinden açılmalı.</span></div>
+    </div>
+  </div>
+
+  <div class="w-footer">
+    <button id="start-btn">📷 Kamerayı Başlat</button>
+    <p id="err-msg"></p>
+    <p class="https-note">HTTPS veya localhost gereklidir</p>
+  </div>
 </div>
 
-<div id="app" style="display:none">
+<!-- ═══════════ APP ═══════════ -->
+<div id="app">
   <video id="webcam" autoplay playsinline muted></video>
   <canvas id="draw-canvas"></canvas>
   <canvas id="hand-canvas"></canvas>
-  <div id="ui">
+
+  <div id="ui-layer">
     <div id="header">
-      <h1>✋ Air Draw</h1>
-      <p>El ile Çiz · Ramadan Edition</p>
+      <h1>✋ Air Draw Pro</h1>
+      <p>El ile Çiz · Kamera Sanatı</p>
     </div>
-    <div id="instructions">
-      <strong>Kullanım</strong>
-      ☝️ 1 parmak = Çiz<br>
-      ✌️ 2+ parmak = Dur<br>
-      ✊ Yumruk = Dur
+
+    <div id="gesture-hint">☝️</div>
+
+    <!-- LEFT PANEL -->
+    <div id="left-panel">
+      <button class="tool-btn active" id="tool-draw" title="Çiz">✏️</button>
+      <button class="tool-btn" id="tool-erase" title="Sil">⬜</button>
+      <button class="tool-btn" id="tool-brush" title="Fırça">🖌️</button>
+      <button class="tool-btn" id="tool-sticker" title="Sticker">😊</button>
     </div>
-    <div id="cam-toggle">
-      <button class="btn" id="flip-btn">🔄 Kamera</button>
+
+    <!-- BRUSH PANEL -->
+    <div id="brush-panel">
+      <h4>Fırça Tipi</h4>
+      <div class="brush-opt active" data-brush="neon"><span style="font-size:1rem">✨</span><span class="brush-label">Neon</span></div>
+      <div class="brush-opt" data-brush="pencil"><span style="font-size:1rem">✏️</span><span class="brush-label">Kalem</span></div>
+      <div class="brush-opt" data-brush="spray"><span style="font-size:1rem">💨</span><span class="brush-label">Sprey</span></div>
+      <div class="brush-opt" data-brush="star"><span style="font-size:1rem">⭐</span><span class="brush-label">Yıldız</span></div>
+      <div class="brush-opt" data-brush="rainbow"><span style="font-size:1rem">🌈</span><span class="brush-label">Gökkuşağı</span></div>
     </div>
-    <div id="size-wrap">
-      <label>KALEM</label>
-      <input type="range" id="brush-size" min="2" max="30" value="8"/>
-      <span id="size-val">8</span>
+
+    <!-- STICKER PANEL -->
+    <div id="sticker-panel">
+      <h4>Sticker Ekle</h4>
+      <div class="sticker-tabs">
+        <div class="sticker-tab active" data-cat="faces">😊 Yüzler</div>
+        <div class="sticker-tab" data-cat="symbols">💥 Semboller</div>
+        <div class="sticker-tab" data-cat="animals">🐶 Hayvanlar</div>
+        <div class="sticker-tab" data-cat="objects">🎸 Objeler</div>
+      </div>
+      <div class="sticker-grid" id="sticker-grid"></div>
     </div>
+
+    <!-- RIGHT PANEL -->
+    <div id="right-panel">
+      <label>Boyut</label>
+      <input type="range" id="brush-size" min="2" max="40" value="8"/>
+      <span class="rval" id="size-val">8</span>
+      <label style="margin-top:5px">Opaklık</label>
+      <input type="range" id="opacity-slider" min="10" max="100" value="90"/>
+      <span class="rval" id="opacity-val">90%</span>
+    </div>
+
+    <!-- TOP RIGHT -->
+    <div id="top-right">
+      <button class="icon-btn" id="undo-btn" title="Geri Al">↩️</button>
+      <button class="icon-btn" id="flip-btn" title="Kamera Çevir">🔄</button>
+      <button class="icon-btn" id="record-btn" title="Video Kaydet">⏺️</button>
+      <button class="icon-btn" id="gallery-btn" title="Galeri">🖼️</button>
+      <button class="icon-btn" id="help-btn" title="Yardım">❓</button>
+    </div>
+
+    <!-- BOTTOM TOOLBAR -->
     <div id="toolbar">
       <div class="swatch active" style="background:#f5c842" data-color="#f5c842"></div>
       <div class="swatch" style="background:#ff6b6b" data-color="#ff6b6b"></div>
@@ -100,216 +613,386 @@
       <div class="swatch" style="background:#74b9ff" data-color="#74b9ff"></div>
       <div class="swatch" style="background:#ffffff" data-color="#ffffff"></div>
       <div class="swatch" style="background:#b388ff" data-color="#b388ff"></div>
-      <button class="btn" id="clear-btn">🗑 Temizle</button>
+      <div class="swatch" style="background:#ff9f43" data-color="#ff9f43"></div>
+      <div class="swatch" style="background:#55efc4" data-color="#55efc4"></div>
+      <button class="btn danger" id="clear-btn">🗑 Temizle</button>
       <button class="btn" id="save-btn">💾 Kaydet</button>
     </div>
+
+    <div id="toast"></div>
     <div id="status">Başlatılıyor…</div>
+  </div>
+
+  <!-- GALLERY -->
+  <div id="gallery">
+    <h2>🖼️ Çizim Galerisi</h2>
+    <div id="gallery-grid"></div>
+    <p id="gallery-empty" style="display:none">Henüz kaydedilmiş çizim yok.</p>
+    <button class="btn" id="gallery-close" style="margin-top:16px;pointer-events:all">✕ Kapat</button>
   </div>
 </div>
 
 <script>
-// ── STATE ──────────────────────────────────────────
+// ══════════════════════════════════════════
+//  STICKER DATA
+// ══════════════════════════════════════════
+const STICKERS = {
+  faces:   ['😀','😂','😍','🥰','😎','🤩','😜','🤔','😮','🥳','😢','😡','🤯','😴','🤗','😇'],
+  symbols: ['💥','❤️','🔥','💫','⭐','✨','💢','💯','🎯','🏆','💎','👑','🎉','🎊','⚡','🌊'],
+  animals: ['🐶','🐱','🦊','🐯','🦁','🐼','🐨','🦋','🐬','🦄','🐉','🦅','🐙','🦋','🐸','🌸'],
+  objects: ['🎸','🎮','🚀','🎨','📸','🎵','⚽','🏀','🎭','🎪','🍕','🌮','☕','🎁','🔮','💻']
+};
+let activeCat = 'faces';
+
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
 let drawCtx, handCtx;
-let smoothX = null, smoothY = null;
-let currentColor = '#f5c842';
-let brushSize = 8;
-const SMOOTH = 0.35;
-let facingMode = 'user';
-let currentStream = null;
-let handsModel = null;
-let animId = null;
+let smoothX=null, smoothY=null;
+let currentColor='#f5c842';
+let brushSize=8, brushOpacity=0.9, brushType='neon', currentTool='draw';
+let activeSticker='😀';
+let facingMode='user', currentStream=null, handsModel=null, animId=null;
+let isRecording=false, mediaRecorder=null, recChunks=[];
+let undoStack=[], savedDrawings=[];
+let rainbowHue=0, gestureHoldCount=0, lastGesture='';
+const SMOOTH=0.3, MAX_UNDO=20;
 
 const videoEl  = document.getElementById('webcam');
 const statusEl = document.getElementById('status');
 const errEl    = document.getElementById('err-msg');
+const gestureHint = document.getElementById('gesture-hint');
+const toastEl  = document.getElementById('toast');
 
-// ── CANVAS ────────────────────────────────────────
-function initCanvases() {
-  ['draw-canvas','hand-canvas'].forEach(id => {
-    const c = document.getElementById(id);
-    c.width  = window.innerWidth;
-    c.height = window.innerHeight;
+// ══════════════════════════════════════════
+//  WELCOME TABS
+// ══════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-'+t.dataset.tab).classList.add('active');
   });
-  drawCtx = document.getElementById('draw-canvas').getContext('2d');
-  handCtx = document.getElementById('hand-canvas').getContext('2d');
+});
+
+// ══════════════════════════════════════════
+//  STICKER GRID RENDER
+// ══════════════════════════════════════════
+function renderStickers(cat){
+  const grid=document.getElementById('sticker-grid');
+  grid.innerHTML='';
+  STICKERS[cat].forEach(s=>{
+    const d=document.createElement('div'); d.className='sticker-item'; d.dataset.s=s; d.textContent=s;
+    d.onclick=()=>{ activeSticker=s; closeAllPanels(); showToast(`${s} seçildi`); };
+    grid.appendChild(d);
+  });
 }
-window.addEventListener('resize', () => { if (drawCtx) initCanvases(); });
+renderStickers('faces');
+document.querySelectorAll('.sticker-tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.sticker-tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active'); activeCat=t.dataset.cat; renderStickers(activeCat);
+  });
+});
 
-// ── KAMERA (getUserMedia — mobil + masaüstü) ──────
-async function startCamera(facing) {
-  if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+// ══════════════════════════════════════════
+//  CANVAS
+// ══════════════════════════════════════════
+function initCanvases(){
+  ['draw-canvas','hand-canvas'].forEach(id=>{
+    const c=document.getElementById(id); c.width=window.innerWidth; c.height=window.innerHeight;
+  });
+  drawCtx=document.getElementById('draw-canvas').getContext('2d');
+  handCtx=document.getElementById('hand-canvas').getContext('2d');
+}
+window.addEventListener('resize',()=>{if(drawCtx)initCanvases();});
 
-  // Önce ideal kısıtlamayla dene
-  const tryConstraints = async (c) => {
-    const s = await navigator.mediaDevices.getUserMedia(c);
-    videoEl.srcObject = s;
-    await new Promise(res => { videoEl.onloadedmetadata = res; });
-    await videoEl.play();
-    return s;
-  };
+// ══════════════════════════════════════════
+//  UNDO
+// ══════════════════════════════════════════
+function pushUndo(){
+  if(!drawCtx) return;
+  undoStack.push(drawCtx.getImageData(0,0,drawCtx.canvas.width,drawCtx.canvas.height));
+  if(undoStack.length>MAX_UNDO) undoStack.shift();
+}
+function undo(){ if(!undoStack.length){showToast('⚠️ Geri alınacak adım yok');return;} drawCtx.putImageData(undoStack.pop(),0,0); showToast('↩️ Geri alındı'); }
 
-  try {
-    currentStream = await tryConstraints({
-      video: { facingMode: { ideal: facing }, width:{ideal:1280}, height:{ideal:720} },
-      audio: false
-    });
-  } catch(_) {
-    try {
-      // Basit fallback
-      currentStream = await tryConstraints({ video: true, audio: false });
-    } catch(e) {
-      throw e;
-    }
-  }
+function showToast(msg){
+  toastEl.textContent=msg; toastEl.style.opacity='1';
+  clearTimeout(toastEl._t); toastEl._t=setTimeout(()=>toastEl.style.opacity='0',1500);
 }
 
-// ── MEDIAPIPE HANDS (camera_utils olmadan) ────────
-function initHands() {
-  handsModel = new Hands({
-    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`
-  });
-  handsModel.setOptions({
-    maxNumHands: 1,
-    modelComplexity: 1,
-    minDetectionConfidence: 0.65,
-    minTrackingConfidence: 0.55
-  });
+// ══════════════════════════════════════════
+//  CAMERA
+// ══════════════════════════════════════════
+async function startCamera(facing){
+  if(currentStream) currentStream.getTracks().forEach(t=>t.stop());
+  const tryC=async c=>{const s=await navigator.mediaDevices.getUserMedia(c);videoEl.srcObject=s;await new Promise(r=>{videoEl.onloadedmetadata=r;});await videoEl.play();return s;};
+  try{ currentStream=await tryC({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false}); }
+  catch(_){ currentStream=await tryC({video:true,audio:false}); }
+}
+
+// ══════════════════════════════════════════
+//  MEDIAPIPE
+// ══════════════════════════════════════════
+function initHands(){
+  handsModel=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`});
+  handsModel.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.65,minTrackingConfidence:0.55});
   handsModel.onResults(onHandResults);
 }
-
-// Video karelerini requestAnimationFrame ile elle gönder
-function startFrameLoop() {
-  if (animId) cancelAnimationFrame(animId);
-  let busy = false;
-  async function loop() {
-    if (!busy && videoEl.readyState >= 2 && handsModel) {
-      busy = true;
-      try { await handsModel.send({ image: videoEl }); } catch(_) {}
-      busy = false;
-    }
-    animId = requestAnimationFrame(loop);
+function startFrameLoop(){
+  if(animId) cancelAnimationFrame(animId);
+  let busy=false;
+  async function loop(){
+    if(!busy&&videoEl.readyState>=2&&handsModel){busy=true;try{await handsModel.send({image:videoEl});}catch(_){}busy=false;}
+    animId=requestAnimationFrame(loop);
   }
   loop();
 }
 
-// ── EL TAKİBİ ─────────────────────────────────────
-const CONN = [
-  [0,1],[1,2],[2,3],[3,4],
-  [0,5],[5,6],[6,7],[7,8],
-  [0,9],[9,10],[10,11],[11,12],
-  [0,13],[13,14],[14,15],[15,16],
-  [0,17],[17,18],[18,19],[19,20],
-  [5,9],[9,13],[13,17]
-];
-
-function drawSkeleton(lm) {
-  const W = handCtx.canvas.width, H = handCtx.canvas.height;
+// ══════════════════════════════════════════
+//  SKELETON
+// ══════════════════════════════════════════
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+function drawSkeleton(lm){
+  const W=handCtx.canvas.width,H=handCtx.canvas.height;
   handCtx.clearRect(0,0,W,H);
-  handCtx.shadowBlur = 5; handCtx.shadowColor = '#f5c842';
-  handCtx.strokeStyle = 'rgba(245,200,66,0.38)'; handCtx.lineWidth = 1.5;
-  CONN.forEach(([a,b]) => {
-    handCtx.beginPath();
-    handCtx.moveTo((1-lm[a].x)*W, lm[a].y*H);
-    handCtx.lineTo((1-lm[b].x)*W, lm[b].y*H);
-    handCtx.stroke();
-  });
-  lm.forEach((p,i) => {
-    const x=(1-p.x)*W, y=p.y*H, r=i===8?7:i===0?4:2.5;
-    handCtx.shadowBlur = i===8?22:6; handCtx.shadowColor = currentColor;
-    handCtx.fillStyle  = i===8?currentColor:'rgba(245,200,66,0.7)';
+  handCtx.shadowBlur=4; handCtx.shadowColor='#f5c842';
+  handCtx.strokeStyle='rgba(245,200,66,0.32)'; handCtx.lineWidth=1.4;
+  CONN.forEach(([a,b])=>{handCtx.beginPath();handCtx.moveTo((1-lm[a].x)*W,lm[a].y*H);handCtx.lineTo((1-lm[b].x)*W,lm[b].y*H);handCtx.stroke();});
+  lm.forEach((p,i)=>{
+    const x=(1-p.x)*W,y=p.y*H,r=i===8?7:i===0?4:2.5;
+    const tip=currentTool==='erase'?'#ff6b6b':currentColor;
+    handCtx.shadowBlur=i===8?20:5; handCtx.shadowColor=tip;
+    handCtx.fillStyle=i===8?tip:'rgba(245,200,66,0.65)';
     handCtx.beginPath(); handCtx.arc(x,y,r,0,Math.PI*2); handCtx.fill();
   });
 }
 
-function fingerUp(lm,tip,pip) { return lm[tip].y < lm[pip].y; }
-
-function getGesture(lm) {
-  const i=fingerUp(lm,8,6), m=fingerUp(lm,12,10), r=fingerUp(lm,16,14), p=fingerUp(lm,20,18);
-  return (i && !m && !r && !p) ? 'DRAW' : 'STOP';
+// ══════════════════════════════════════════
+//  GESTURE
+// ══════════════════════════════════════════
+function fUp(lm,tip,pip){return lm[tip].y<lm[pip].y;}
+function getGesture(lm){
+  const i=fUp(lm,8,6),m=fUp(lm,12,10),r=fUp(lm,16,14),p=fUp(lm,20,18);
+  const thumbOpen=Math.abs(lm[4].x-lm[3].x)>0.04;
+  if(i&&m&&r&&p) return 'OPEN';
+  if(!i&&!m&&!r&&!p&&!thumbOpen) return 'FIST';
+  if(i&&!m&&!r&&!p) return 'DRAW';
+  if(i&&m&&!r&&!p) return 'STOP';
+  return 'STOP';
 }
 
-function onHandResults(res) {
-  if (!drawCtx) return;
-  const W=drawCtx.canvas.width, H=drawCtx.canvas.height;
-  if (!res.multiHandLandmarks?.length) {
+// ══════════════════════════════════════════
+//  HAND RESULTS
+// ══════════════════════════════════════════
+function onHandResults(res){
+  if(!drawCtx) return;
+  const W=drawCtx.canvas.width,H=drawCtx.canvas.height;
+  if(!res.multiHandLandmarks?.length){
     handCtx.clearRect(0,0,W,H); smoothX=null;
-    statusEl.textContent='✋ El bekleniyor…'; statusEl.classList.remove('drawing'); return;
+    setStatus('✋ El bekleniyor…',''); gestureHint.style.opacity='0'; return;
   }
-  const lm = res.multiHandLandmarks[0];
-  drawSkeleton(lm);
-  if (getGesture(lm)==='DRAW') {
-    statusEl.textContent='✏️ Çiziliyor…'; statusEl.classList.add('drawing');
-    drawGlow((1-lm[8].x)*W, lm[8].y*H);
-  } else {
-    smoothX=null; statusEl.textContent='✌️ Durduruldu'; statusEl.classList.remove('drawing');
+  const lm=res.multiHandLandmarks[0]; drawSkeleton(lm);
+  const g=getGesture(lm);
+  const ix=(1-lm[8].x)*W, iy=lm[8].y*H;
+  if(g===lastGesture) gestureHoldCount++; else {gestureHoldCount=0; lastGesture=g;}
+
+  if(g==='DRAW'){
+    gestureHint.textContent='☝️'; gestureHint.style.opacity='0.7';
+    if(currentTool==='draw'){ setStatus('✏️ Çiziliyor…','drawing'); drawAtPoint(ix,iy); }
+    else if(currentTool==='erase'){ setStatus('⬜ Siliniyor…','erase'); eraseAt(ix,iy); }
+  } else if(g==='STOP'){
+    gestureHint.textContent='✌️'; gestureHint.style.opacity='0.5'; smoothX=null; setStatus('✌️ Durduruldu','');
+    if(currentTool==='sticker') placeSticker(ix,iy);
+  } else if(g==='FIST'){
+    gestureHint.textContent='✊'; gestureHint.style.opacity='0.7'; smoothX=null; setStatus('✊ Geri Al için tut…','');
+    if(gestureHoldCount===12) undo();
+  } else if(g==='OPEN'){
+    gestureHint.textContent='🖐️'; gestureHint.style.opacity='0.7'; smoothX=null; setStatus('🖐️ Tut → Temizle','');
+    if(gestureHoldCount===20){ pushUndo(); drawCtx.clearRect(0,0,W,H); showToast('🗑️ Temizlendi'); }
   }
 }
+function setStatus(t,c){ statusEl.textContent=t; statusEl.className=c; }
 
-// ── NEON ÇİZİM ────────────────────────────────────
-function drawGlow(x,y) {
-  if (smoothX===null) { smoothX=x; smoothY=y; return; }
+// ══════════════════════════════════════════
+//  DRAW AT POINT
+// ══════════════════════════════════════════
+function drawAtPoint(x,y){
+  if(smoothX===null){smoothX=x;smoothY=y;pushUndo();return;}
   const tx=smoothX+(x-smoothX)*SMOOTH, ty=smoothY+(y-smoothY)*SMOOTH;
-  drawCtx.shadowBlur=22; drawCtx.shadowColor=currentColor;
-  drawCtx.strokeStyle=currentColor; drawCtx.lineWidth=brushSize;
-  drawCtx.lineCap='round'; drawCtx.lineJoin='round'; drawCtx.globalAlpha=0.88;
-  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
-  drawCtx.shadowBlur=3; drawCtx.strokeStyle='#fff'; drawCtx.lineWidth=Math.max(1,brushSize*0.28);
-  drawCtx.globalAlpha=0.55;
-  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
-  drawCtx.globalAlpha=1; smoothX=tx; smoothY=ty;
+  if(brushType==='spray') drawSpray(tx,ty);
+  else if(brushType==='star') drawStar(tx,ty);
+  else drawLine(tx,ty);
+  if(Math.random()<0.15) spawnParticle(tx,ty);
+  smoothX=tx; smoothY=ty;
 }
 
-// ── UI KONTROLLER ─────────────────────────────────
-document.getElementById('brush-size').addEventListener('input', e => {
-  brushSize=+e.target.value; document.getElementById('size-val').textContent=brushSize;
-});
-document.querySelectorAll('.swatch').forEach(s => {
-  s.addEventListener('click', () => {
-    document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active'));
-    s.classList.add('active'); currentColor=s.dataset.color;
+function drawLine(tx,ty){
+  const col=brushType==='rainbow'?getRainbow():currentColor;
+  if(brushType==='pencil'){
+    drawCtx.shadowBlur=0; drawCtx.globalAlpha=brushOpacity*0.85;
+    drawCtx.strokeStyle=col; drawCtx.lineWidth=brushSize*0.5; drawCtx.lineCap='round'; drawCtx.lineJoin='round';
+    drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
+    drawCtx.globalAlpha=1; return;
+  }
+  drawCtx.shadowBlur=18; drawCtx.shadowColor=col; drawCtx.strokeStyle=col;
+  drawCtx.lineWidth=brushSize; drawCtx.lineCap='round'; drawCtx.lineJoin='round'; drawCtx.globalAlpha=brushOpacity;
+  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
+  drawCtx.shadowBlur=2; drawCtx.strokeStyle='rgba(255,255,255,.7)'; drawCtx.lineWidth=Math.max(1,brushSize*.25); drawCtx.globalAlpha=brushOpacity*.55;
+  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
+  drawCtx.globalAlpha=1;
+}
+function getRainbow(){ rainbowHue=(rainbowHue+3)%360; return `hsl(${rainbowHue},100%,60%)`; }
+function drawSpray(x,y){
+  const count=Math.floor(brushSize*1.6);
+  drawCtx.globalAlpha=brushOpacity*0.45; drawCtx.fillStyle=currentColor;
+  for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,d=Math.random()*brushSize*2;drawCtx.beginPath();drawCtx.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,Math.random()*1.5+.5,0,Math.PI*2);drawCtx.fill();}
+  drawCtx.globalAlpha=1;
+}
+function drawStar(x,y){
+  if(Math.hypot(x-smoothX,y-smoothY)<brushSize*.8) return;
+  drawCtx.globalAlpha=brushOpacity; drawCtx.font=`${brushSize+8}px serif`; drawCtx.fillStyle=currentColor;
+  drawCtx.shadowBlur=10; drawCtx.shadowColor=currentColor;
+  drawCtx.fillText('⭐',x-brushSize/2,y+brushSize/2);
+  drawCtx.shadowBlur=0; drawCtx.globalAlpha=1;
+}
+function eraseAt(x,y){
+  if(smoothX===null){smoothX=x;smoothY=y;pushUndo();return;}
+  const tx=smoothX+(x-smoothX)*SMOOTH,ty=smoothY+(y-smoothY)*SMOOTH;
+  drawCtx.globalCompositeOperation='destination-out';
+  drawCtx.beginPath(); drawCtx.arc(tx,ty,brushSize*2,0,Math.PI*2); drawCtx.fillStyle='rgba(0,0,0,1)'; drawCtx.fill();
+  drawCtx.globalCompositeOperation='source-over';
+  smoothX=tx; smoothY=ty;
+}
+
+let lastStickerPos={x:-999,y:-999};
+function placeSticker(x,y){
+  if(Math.hypot(x-lastStickerPos.x,y-lastStickerPos.y)<50) return;
+  lastStickerPos={x,y}; pushUndo();
+  drawCtx.font=`${brushSize+22}px serif`; drawCtx.globalAlpha=brushOpacity;
+  drawCtx.shadowBlur=12; drawCtx.shadowColor=currentColor;
+  drawCtx.fillText(activeSticker,x-brushSize,y+brushSize);
+  drawCtx.shadowBlur=0; drawCtx.globalAlpha=1;
+}
+
+// ══════════════════════════════════════════
+//  PARTICLES
+// ══════════════════════════════════════════
+function spawnParticle(x,y){
+  const p=document.createElement('div'); p.className='particle';
+  const sz=Math.random()*5+2, a=Math.random()*Math.PI*2, d=20+Math.random()*30;
+  p.style.cssText=`width:${sz}px;height:${sz}px;left:${x}px;top:${y}px;background:${currentColor};--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px;box-shadow:0 0 4px ${currentColor};`;
+  document.getElementById('app').appendChild(p);
+  setTimeout(()=>p.remove(),700);
+}
+
+// ══════════════════════════════════════════
+//  VIDEO RECORD
+// ══════════════════════════════════════════
+function toggleRecord(){
+  const btn=document.getElementById('record-btn');
+  if(!isRecording){
+    const cs=document.getElementById('draw-canvas').captureStream(30);
+    recChunks=[];
+    const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+    try{
+      mediaRecorder=new MediaRecorder(cs,{mimeType:mime});
+      mediaRecorder.ondataavailable=e=>{if(e.data.size>0)recChunks.push(e.data);};
+      mediaRecorder.onstop=()=>{const b=new Blob(recChunks,{type:mime});const a=document.createElement('a');a.download='air-draw.webm';a.href=URL.createObjectURL(b);a.click();};
+      mediaRecorder.start(); isRecording=true; btn.classList.add('recording'); btn.textContent='⏹️';
+      setStatus('⏺️ Kaydediliyor…','drawing');
+    } catch(e){ showToast('❌ Kayıt desteklenmiyor'); }
+  } else {
+    mediaRecorder?.stop(); isRecording=false; btn.classList.remove('recording'); btn.textContent='⏺️';
+    setStatus('✋ El bekleniyor…',''); showToast('✅ Video kaydedildi');
+  }
+}
+
+// ══════════════════════════════════════════
+//  SAVE / GALLERY
+// ══════════════════════════════════════════
+function saveDrawing(){
+  const c=document.createElement('canvas'); c.width=window.innerWidth; c.height=window.innerHeight;
+  const cx=c.getContext('2d'); cx.fillStyle='#06060d'; cx.fillRect(0,0,c.width,c.height);
+  cx.drawImage(document.getElementById('draw-canvas'),0,0);
+  const url=c.toDataURL('image/png');
+  const a=document.createElement('a'); a.download='air-draw.png'; a.href=url; a.click();
+  savedDrawings.unshift({url,date:new Date().toLocaleTimeString('tr-TR')});
+  if(savedDrawings.length>20) savedDrawings.pop();
+  showToast('💾 Kaydedildi');
+}
+function openGallery(){
+  const grid=document.getElementById('gallery-grid'), empty=document.getElementById('gallery-empty');
+  grid.innerHTML='';
+  if(!savedDrawings.length){ empty.style.display='block'; }
+  else{
+    empty.style.display='none';
+    savedDrawings.forEach((d,i)=>{
+      const div=document.createElement('div'); div.className='gitem';
+      div.innerHTML=`<img src="${d.url}"/><p>${d.date}</p>`;
+      div.onclick=()=>{const a=document.createElement('a');a.download=`cizim-${i+1}.png`;a.href=d.url;a.click();};
+      grid.appendChild(div);
+    });
+  }
+  document.getElementById('gallery').classList.add('open');
+}
+
+// ══════════════════════════════════════════
+//  UI CONTROLS
+// ══════════════════════════════════════════
+function closeAllPanels(){
+  document.getElementById('brush-panel').classList.remove('open');
+  document.getElementById('sticker-panel').classList.remove('open');
+}
+['draw','erase','brush','sticker'].forEach(t=>{
+  document.getElementById(`tool-${t}`)?.addEventListener('click',()=>{
+    document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(`tool-${t}`).classList.add('active');
+    closeAllPanels(); smoothX=null;
+    if(t==='brush'){ document.getElementById('brush-panel').classList.toggle('open'); currentTool='draw'; }
+    else if(t==='sticker'){ document.getElementById('sticker-panel').classList.toggle('open'); currentTool='sticker'; }
+    else currentTool=t;
   });
 });
-document.getElementById('clear-btn').addEventListener('click', () => {
-  drawCtx.clearRect(0,0,drawCtx.canvas.width,drawCtx.canvas.height); smoothX=null;
+document.querySelectorAll('.brush-opt').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.brush-opt').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); brushType=b.dataset.brush; closeAllPanels();
+    showToast(`🖌️ ${b.querySelector('.brush-label').textContent}`);
+  });
 });
-document.getElementById('save-btn').addEventListener('click', () => {
-  const c=document.createElement('canvas'); c.width=window.innerWidth; c.height=window.innerHeight;
-  const cx=c.getContext('2d'); cx.fillStyle='#0a0a0f'; cx.fillRect(0,0,c.width,c.height);
-  cx.drawImage(document.getElementById('draw-canvas'),0,0);
-  const a=document.createElement('a'); a.download='air-draw.png'; a.href=c.toDataURL(); a.click();
+document.querySelectorAll('.swatch').forEach(s=>{
+  s.addEventListener('click',()=>{ document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active')); s.classList.add('active'); currentColor=s.dataset.color; });
 });
+document.getElementById('brush-size').addEventListener('input',e=>{ brushSize=+e.target.value; document.getElementById('size-val').textContent=brushSize; });
+document.getElementById('opacity-slider').addEventListener('input',e=>{ brushOpacity=+e.target.value/100; document.getElementById('opacity-val').textContent=e.target.value+'%'; });
+document.getElementById('clear-btn').addEventListener('click',()=>{ pushUndo(); drawCtx.clearRect(0,0,drawCtx.canvas.width,drawCtx.canvas.height); smoothX=null; showToast('🗑️ Temizlendi'); });
+document.getElementById('save-btn').addEventListener('click', saveDrawing);
+document.getElementById('undo-btn').addEventListener('click', undo);
+document.getElementById('flip-btn').addEventListener('click',async()=>{ facingMode=facingMode==='user'?'environment':'user'; try{await startCamera(facingMode);showToast('🔄 Kamera değiştirildi');}catch(e){showToast('❌ Değiştirilemedi');} });
+document.getElementById('record-btn').addEventListener('click', toggleRecord);
+document.getElementById('gallery-btn').addEventListener('click', openGallery);
+document.getElementById('gallery-close').addEventListener('click',()=>document.getElementById('gallery').classList.remove('open'));
+document.getElementById('help-btn').addEventListener('click',()=>{ document.getElementById('welcome').style.display='flex'; document.getElementById('app').style.display='none'; });
+document.getElementById('app').addEventListener('click',e=>{ if(!e.target.closest('#left-panel')) closeAllPanels(); });
 
-// Ön / arka kamera değiştir
-document.getElementById('flip-btn').addEventListener('click', async () => {
-  facingMode = facingMode==='user'?'environment':'user';
-  statusEl.textContent='🔄 Kamera değiştiriliyor…';
-  try { await startCamera(facingMode); statusEl.textContent='✋ El bekleniyor…'; }
-  catch(e) { statusEl.textContent='❌ Kamera değiştirilemedi'; }
-});
-
-// ── BAŞLAT ────────────────────────────────────────
-document.getElementById('start-btn').addEventListener('click', async () => {
+// ══════════════════════════════════════════
+//  START
+// ══════════════════════════════════════════
+document.getElementById('start-btn').addEventListener('click',async()=>{
   errEl.style.display='none';
-  const secure = location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname);
-  if (!secure) {
-    errEl.style.display='block';
-    errEl.textContent='❌ HTTPS gerekli! Dosyayı localhost veya HTTPS üzerinden açın.'; return;
-  }
-  const btn = document.getElementById('start-btn');
-  btn.textContent='⏳ Yükleniyor…'; btn.disabled=true;
-  try {
-    await startCamera(facingMode);
-  } catch(e) {
-    errEl.style.display='block';
-    errEl.textContent='❌ Kamera açılamadı. Tarayıcı kamera iznini kontrol edin.';
-    btn.textContent='📷 Kamerayı Başlat'; btn.disabled=false; return;
-  }
-  document.getElementById('perm').style.display='none';
+  const secure=location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
+  if(!secure){ errEl.style.display='block'; errEl.textContent='❌ HTTPS veya localhost gerekli!'; return; }
+  const btn=document.getElementById('start-btn'); btn.textContent='⏳ Başlatılıyor…'; btn.disabled=true;
+  try{ await startCamera(facingMode); }
+  catch(e){ errEl.style.display='block'; errEl.textContent='❌ Kamera açılamadı. Tarayıcı iznini kontrol edin.'; btn.textContent='📷 Kamerayı Başlat'; btn.disabled=false; return; }
+  document.getElementById('welcome').style.display='none';
   document.getElementById('app').style.display='block';
   initCanvases(); initHands(); startFrameLoop();
-  statusEl.textContent='⏳ Model yükleniyor…';
-  // Model genellikle 3–5 saniyede hazır olur
-  setTimeout(()=>{ if(statusEl.textContent.includes('Model')) statusEl.textContent='✋ El bekleniyor…'; },5000);
+  setStatus('⏳ Model yükleniyor…','');
+  setTimeout(()=>{ if(statusEl.textContent.includes('Model')) setStatus('✋ El bekleniyor…',''); },5000);
 });
 </script>
 </body>
