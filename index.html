@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>✋ Air Draw</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Rajdhani:wght@300;500&display=swap" rel="stylesheet"/>
+  <!-- Sadece Hands — camera_utils kullanmıyoruz (mobilde çalışmıyor) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --gold: #f5c842; --gold2: #c9a020;
+      --bg: #0a0a0f; --ui: rgba(10,10,20,0.88); --txt: #e8e0c8;
+    }
+    html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--txt); font-family:'Rajdhani',sans-serif; touch-action:none; }
+    #app { position:relative; width:100vw; height:100vh; }
+    video#webcam { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); opacity:0.42; z-index:1; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    #draw-canvas { z-index:3; }
+    #hand-canvas { z-index:4; }
+    #ui { position:absolute; inset:0; z-index:5; pointer-events:none; }
+
+    #header { position:absolute; top:12px; left:50%; transform:translateX(-50%); text-align:center; white-space:nowrap; }
+    #header h1 { font-family:'Cinzel Decorative',serif; font-size:clamp(.9rem,4vw,1.7rem); color:var(--gold); text-shadow:0 0 10px var(--gold),0 0 28px var(--gold),0 0 55px var(--gold2); letter-spacing:3px; }
+    #header p { font-size:.72rem; color:rgba(245,200,66,.55); letter-spacing:2px; text-transform:uppercase; margin-top:2px; }
+
+    #status { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:var(--ui); border:1px solid rgba(245,200,66,.25); border-radius:999px; padding:5px 18px; font-size:.82rem; color:rgba(245,200,66,.75); letter-spacing:1px; backdrop-filter:blur(8px); transition:all .3s; white-space:nowrap; }
+    #status.drawing { border-color:var(--gold); color:var(--gold); box-shadow:0 0 14px rgba(245,200,66,.4); }
+
+    #toolbar { position:absolute; bottom:52px; left:50%; transform:translateX(-50%); display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; pointer-events:all; padding:0 10px; }
+    .swatch { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition:transform .2s,box-shadow .2s; flex-shrink:0; }
+    .swatch.active,.swatch:hover { transform:scale(1.3); border-color:#fff; }
+    .btn { background:var(--ui); border:1px solid rgba(245,200,66,.3); color:var(--gold); font-family:'Rajdhani',sans-serif; font-size:.8rem; font-weight:500; letter-spacing:1px; padding:6px 14px; border-radius:6px; cursor:pointer; backdrop-filter:blur(8px); transition:all .2s; text-transform:uppercase; pointer-events:all; }
+    .btn:active { background:rgba(245,200,66,.15); }
+
+    #size-wrap { position:absolute; right:14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:all; }
+    #size-wrap label { font-size:.65rem; color:rgba(245,200,66,.55); letter-spacing:1px; }
+    input[type=range] { writing-mode:vertical-lr; direction:rtl; height:110px; accent-color:var(--gold); cursor:pointer; }
+    #size-val { font-size:.72rem; color:rgba(245,200,66,.7); }
+
+    #instructions { position:absolute; top:70px; left:14px; background:var(--ui); border:1px solid rgba(245,200,66,.15); border-radius:10px; padding:10px 14px; font-size:.74rem; color:rgba(245,200,66,.6); line-height:1.9; backdrop-filter:blur(8px); max-width:170px; pointer-events:none; }
+    #instructions strong { color:var(--gold); display:block; margin-bottom:2px; font-size:.82rem; }
+
+    #cam-toggle { position:absolute; top:14px; right:14px; pointer-events:all; }
+
+    /* BAŞLANGIÇ EKRANI */
+    #perm { position:absolute; inset:0; background:radial-gradient(ellipse at center,#1a1408 0%,var(--bg) 80%); z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; padding:30px; }
+    .moon { width:72px; height:72px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#f5c842,#c9a020 60%,transparent 100%); box-shadow:0 0 36px rgba(245,200,66,.6),0 0 72px rgba(245,200,66,.2); animation:mfloat 3s ease-in-out infinite; }
+    @keyframes mfloat { 0%,100%{transform:translateY(0) rotate(-15deg)} 50%{transform:translateY(-10px) rotate(-10deg)} }
+    #perm h2 { font-family:'Cinzel Decorative',serif; color:var(--gold); font-size:clamp(1.1rem,4vw,1.9rem); text-shadow:0 0 18px var(--gold); }
+    #perm p { color:rgba(232,224,200,.7); max-width:360px; line-height:1.6; font-size:.95rem; }
+    #perm small { color:rgba(245,200,66,.45); font-size:.75rem; max-width:320px; }
+    #start-btn { background:linear-gradient(135deg,#c9a020,#f5c842); color:#0a0a0f; border:none; padding:13px 38px; border-radius:8px; font-family:'Cinzel Decorative',serif; font-size:.95rem; cursor:pointer; box-shadow:0 0 28px rgba(245,200,66,.5); transition:all .2s; }
+    #start-btn:active { transform:scale(.97); }
+    #err-msg { color:#ff6b6b; font-size:.85rem; display:none; max-width:300px; }
+  </style>
+</head>
+<body>
+
+<div id="perm">
+  <div class="moon"></div>
+  <h2>✋ Air Draw</h2>
+  <p>İşaret parmağınızı kaldırın ve havada çizin. İki parmak kaldırınca çizim durur.</p>
+  <small>⚠️ Kamera için sayfa <b>HTTPS</b> veya <b>localhost</b> üzerinden açılmalıdır.</small>
+  <button id="start-btn">📷 Kamerayı Başlat</button>
+  <p id="err-msg"></p>
+</div>
+
+<div id="app" style="display:none">
+  <video id="webcam" autoplay playsinline muted></video>
+  <canvas id="draw-canvas"></canvas>
+  <canvas id="hand-canvas"></canvas>
+  <div id="ui">
+    <div id="header">
+      <h1>✋ Air Draw</h1>
+      <p>El ile Çiz · Ramadan Edition</p>
+    </div>
+    <div id="instructions">
+      <strong>Kullanım</strong>
+      ☝️ 1 parmak = Çiz<br>
+      ✌️ 2+ parmak = Dur<br>
+      ✊ Yumruk = Dur
+    </div>
+    <div id="cam-toggle">
+      <button class="btn" id="flip-btn">🔄 Kamera</button>
+    </div>
+    <div id="size-wrap">
+      <label>KALEM</label>
+      <input type="range" id="brush-size" min="2" max="30" value="8"/>
+      <span id="size-val">8</span>
+    </div>
+    <div id="toolbar">
+      <div class="swatch active" style="background:#f5c842" data-color="#f5c842"></div>
+      <div class="swatch" style="background:#ff6b6b" data-color="#ff6b6b"></div>
+      <div class="swatch" style="background:#4ecdc4" data-color="#4ecdc4"></div>
+      <div class="swatch" style="background:#74b9ff" data-color="#74b9ff"></div>
+      <div class="swatch" style="background:#ffffff" data-color="#ffffff"></div>
+      <div class="swatch" style="background:#b388ff" data-color="#b388ff"></div>
+      <button class="btn" id="clear-btn">🗑 Temizle</button>
+      <button class="btn" id="save-btn">💾 Kaydet</button>
+    </div>
+    <div id="status">Başlatılıyor…</div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────
+let drawCtx, handCtx;
+let smoothX = null, smoothY = null;
+let currentColor = '#f5c842';
+let brushSize = 8;
+const SMOOTH = 0.35;
+let facingMode = 'user';
+let currentStream = null;
+let handsModel = null;
+let animId = null;
+
+const videoEl  = document.getElementById('webcam');
+const statusEl = document.getElementById('status');
+const errEl    = document.getElementById('err-msg');
+
+// ── CANVAS ────────────────────────────────────────
+function initCanvases() {
+  ['draw-canvas','hand-canvas'].forEach(id => {
+    const c = document.getElementById(id);
+    c.width  = window.innerWidth;
+    c.height = window.innerHeight;
+  });
+  drawCtx = document.getElementById('draw-canvas').getContext('2d');
+  handCtx = document.getElementById('hand-canvas').getContext('2d');
+}
+window.addEventListener('resize', () => { if (drawCtx) initCanvases(); });
+
+// ── KAMERA (getUserMedia — mobil + masaüstü) ──────
+async function startCamera(facing) {
+  if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+
+  // Önce ideal kısıtlamayla dene
+  const tryConstraints = async (c) => {
+    const s = await navigator.mediaDevices.getUserMedia(c);
+    videoEl.srcObject = s;
+    await new Promise(res => { videoEl.onloadedmetadata = res; });
+    await videoEl.play();
+    return s;
+  };
+
+  try {
+    currentStream = await tryConstraints({
+      video: { facingMode: { ideal: facing }, width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+  } catch(_) {
+    try {
+      // Basit fallback
+      currentStream = await tryConstraints({ video: true, audio: false });
+    } catch(e) {
+      throw e;
+    }
+  }
+}
+
+// ── MEDIAPIPE HANDS (camera_utils olmadan) ────────
+function initHands() {
+  handsModel = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`
+  });
+  handsModel.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.65,
+    minTrackingConfidence: 0.55
+  });
+  handsModel.onResults(onHandResults);
+}
+
+// Video karelerini requestAnimationFrame ile elle gönder
+function startFrameLoop() {
+  if (animId) cancelAnimationFrame(animId);
+  let busy = false;
+  async function loop() {
+    if (!busy && videoEl.readyState >= 2 && handsModel) {
+      busy = true;
+      try { await handsModel.send({ image: videoEl }); } catch(_) {}
+      busy = false;
+    }
+    animId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ── EL TAKİBİ ─────────────────────────────────────
+const CONN = [
+  [0,1],[1,2],[2,3],[3,4],
+  [0,5],[5,6],[6,7],[7,8],
+  [0,9],[9,10],[10,11],[11,12],
+  [0,13],[13,14],[14,15],[15,16],
+  [0,17],[17,18],[18,19],[19,20],
+  [5,9],[9,13],[13,17]
+];
+
+function drawSkeleton(lm) {
+  const W = handCtx.canvas.width, H = handCtx.canvas.height;
+  handCtx.clearRect(0,0,W,H);
+  handCtx.shadowBlur = 5; handCtx.shadowColor = '#f5c842';
+  handCtx.strokeStyle = 'rgba(245,200,66,0.38)'; handCtx.lineWidth = 1.5;
+  CONN.forEach(([a,b]) => {
+    handCtx.beginPath();
+    handCtx.moveTo((1-lm[a].x)*W, lm[a].y*H);
+    handCtx.lineTo((1-lm[b].x)*W, lm[b].y*H);
+    handCtx.stroke();
+  });
+  lm.forEach((p,i) => {
+    const x=(1-p.x)*W, y=p.y*H, r=i===8?7:i===0?4:2.5;
+    handCtx.shadowBlur = i===8?22:6; handCtx.shadowColor = currentColor;
+    handCtx.fillStyle  = i===8?currentColor:'rgba(245,200,66,0.7)';
+    handCtx.beginPath(); handCtx.arc(x,y,r,0,Math.PI*2); handCtx.fill();
+  });
+}
+
+function fingerUp(lm,tip,pip) { return lm[tip].y < lm[pip].y; }
+
+function getGesture(lm) {
+  const i=fingerUp(lm,8,6), m=fingerUp(lm,12,10), r=fingerUp(lm,16,14), p=fingerUp(lm,20,18);
+  return (i && !m && !r && !p) ? 'DRAW' : 'STOP';
+}
+
+function onHandResults(res) {
+  if (!drawCtx) return;
+  const W=drawCtx.canvas.width, H=drawCtx.canvas.height;
+  if (!res.multiHandLandmarks?.length) {
+    handCtx.clearRect(0,0,W,H); smoothX=null;
+    statusEl.textContent='✋ El bekleniyor…'; statusEl.classList.remove('drawing'); return;
+  }
+  const lm = res.multiHandLandmarks[0];
+  drawSkeleton(lm);
+  if (getGesture(lm)==='DRAW') {
+    statusEl.textContent='✏️ Çiziliyor…'; statusEl.classList.add('drawing');
+    drawGlow((1-lm[8].x)*W, lm[8].y*H);
+  } else {
+    smoothX=null; statusEl.textContent='✌️ Durduruldu'; statusEl.classList.remove('drawing');
+  }
+}
+
+// ── NEON ÇİZİM ────────────────────────────────────
+function drawGlow(x,y) {
+  if (smoothX===null) { smoothX=x; smoothY=y; return; }
+  const tx=smoothX+(x-smoothX)*SMOOTH, ty=smoothY+(y-smoothY)*SMOOTH;
+  drawCtx.shadowBlur=22; drawCtx.shadowColor=currentColor;
+  drawCtx.strokeStyle=currentColor; drawCtx.lineWidth=brushSize;
+  drawCtx.lineCap='round'; drawCtx.lineJoin='round'; drawCtx.globalAlpha=0.88;
+  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
+  drawCtx.shadowBlur=3; drawCtx.strokeStyle='#fff'; drawCtx.lineWidth=Math.max(1,brushSize*0.28);
+  drawCtx.globalAlpha=0.55;
+  drawCtx.beginPath(); drawCtx.moveTo(smoothX,smoothY); drawCtx.lineTo(tx,ty); drawCtx.stroke();
+  drawCtx.globalAlpha=1; smoothX=tx; smoothY=ty;
+}
+
+// ── UI KONTROLLER ─────────────────────────────────
+document.getElementById('brush-size').addEventListener('input', e => {
+  brushSize=+e.target.value; document.getElementById('size-val').textContent=brushSize;
+});
+document.querySelectorAll('.swatch').forEach(s => {
+  s.addEventListener('click', () => {
+    document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active'));
+    s.classList.add('active'); currentColor=s.dataset.color;
+  });
+});
+document.getElementById('clear-btn').addEventListener('click', () => {
+  drawCtx.clearRect(0,0,drawCtx.canvas.width,drawCtx.canvas.height); smoothX=null;
+});
+document.getElementById('save-btn').addEventListener('click', () => {
+  const c=document.createElement('canvas'); c.width=window.innerWidth; c.height=window.innerHeight;
+  const cx=c.getContext('2d'); cx.fillStyle='#0a0a0f'; cx.fillRect(0,0,c.width,c.height);
+  cx.drawImage(document.getElementById('draw-canvas'),0,0);
+  const a=document.createElement('a'); a.download='air-draw.png'; a.href=c.toDataURL(); a.click();
+});
+
+// Ön / arka kamera değiştir
+document.getElementById('flip-btn').addEventListener('click', async () => {
+  facingMode = facingMode==='user'?'environment':'user';
+  statusEl.textContent='🔄 Kamera değiştiriliyor…';
+  try { await startCamera(facingMode); statusEl.textContent='✋ El bekleniyor…'; }
+  catch(e) { statusEl.textContent='❌ Kamera değiştirilemedi'; }
+});
+
+// ── BAŞLAT ────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', async () => {
+  errEl.style.display='none';
+  const secure = location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname);
+  if (!secure) {
+    errEl.style.display='block';
+    errEl.textContent='❌ HTTPS gerekli! Dosyayı localhost veya HTTPS üzerinden açın.'; return;
+  }
+  const btn = document.getElementById('start-btn');
+  btn.textContent='⏳ Yükleniyor…'; btn.disabled=true;
+  try {
+    await startCamera(facingMode);
+  } catch(e) {
+    errEl.style.display='block';
+    errEl.textContent='❌ Kamera açılamadı. Tarayıcı kamera iznini kontrol edin.';
+    btn.textContent='📷 Kamerayı Başlat'; btn.disabled=false; return;
+  }
+  document.getElementById('perm').style.display='none';
+  document.getElementById('app').style.display='block';
+  initCanvases(); initHands(); startFrameLoop();
+  statusEl.textContent='⏳ Model yükleniyor…';
+  // Model genellikle 3–5 saniyede hazır olur
+  setTimeout(()=>{ if(statusEl.textContent.includes('Model')) statusEl.textContent='✋ El bekleniyor…'; },5000);
+});
+</script>
+</body>
+</html>
